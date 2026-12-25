@@ -38,6 +38,8 @@ await JSRuntime.OpenNewWindow("application/pdf", bytes);
 await JSRuntime.HistoryBack();
 ```
 
+`OpenNewWindow` shows the bytes in a new window, and scripts in them, such as in HTML or SVG, do not run. Use `SaveAsFile` to give the file as it is.
+
 ### ScriptModule
 
 ```csharp
@@ -279,3 +281,13 @@ Browsers show the picker only shortly after a user operation, so call `SaveAsync
 An exception thrown by a method passed to a component, such as `OnPressed`, reaches `ErrorBoundary` as with `@onclick`.
 
 When the circuit of Blazor Server is disconnected, the components and the script helper extensions do nothing, and the services return the result for a failure, such as `false`. `IFileSystemAccess.SaveAsync` and `ScriptModule` throw `JSDisconnectedException`. The services are disposed with the circuit, and throw `ObjectDisposedException` when called after that.
+
+### Trimming
+
+Trimming an app, such as publishing a Blazor WebAssembly app, removes the components that are used only by their types, as with `DynamicComponent`. To keep them, add this to the project file of the app:
+
+```xml
+<ItemGroup>
+  <TrimmerRootAssembly Include="BlazorComponents" />
+</ItemGroup>
+```
