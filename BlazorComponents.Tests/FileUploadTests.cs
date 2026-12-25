@@ -1,5 +1,6 @@
 namespace BlazorComponents;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -305,8 +306,8 @@ public sealed class FileUploadTests : BunitContext
             .Add(static p => p.Url, "/upload"));
         await cut.WaitForAssertionAsync(() => module.VerifyInvoke("attach"));
 
-        await cut.InvokeAsync(() => cut.Instance.OpenFilePickerAsync().AsTask());
-        await cut.InvokeAsync(() => cut.Instance.OpenFolderPickerAsync().AsTask());
+        await cut.InvokeAsync(cut.Instance.OpenFilePickerAsync);
+        await cut.InvokeAsync(cut.Instance.OpenFolderPickerAsync);
 
         Assert.Equal("False,True", string.Join(',', zone.VerifyInvoke("open", 2).Select(static x => x.Arguments[0])));
     }
@@ -322,9 +323,33 @@ public sealed class FileUploadTests : BunitContext
             .Add(static p => p.Url, "/upload"));
         await cut.WaitForAssertionAsync(() => module.VerifyInvoke("attach"));
 
-        await cut.InvokeAsync(() => cut.Instance.CancelAsync().AsTask());
+        await cut.InvokeAsync(cut.Instance.CancelAsync);
 
         zone.VerifyInvoke("cancel");
+    }
+
+    [Fact]
+    public async Task MethodFailureReachesEventHandler()
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        var zone = module.SetupModule("attach", static _ => true);
+        zone.SetupVoid("open", static _ => true).SetException(new JSException("failed"));
+        zone.SetupVoid("cancel").SetException(new JSException("failed"));
+
+        var cut = Render<FileUpload>(static parameters => parameters
+            .Add(static p => p.Url, "/upload"));
+        await cut.WaitForAssertionAsync(() => module.VerifyInvoke("attach"));
+
+        EventCallback[] handlers =
+        [
+            EventCallback.Factory.Create(this, cut.Instance.OpenFilePickerAsync),
+            EventCallback.Factory.Create(this, cut.Instance.OpenFolderPickerAsync),
+            EventCallback.Factory.Create(this, cut.Instance.CancelAsync)
+        ];
+        foreach (var handler in handlers)
+        {
+            await Assert.ThrowsAsync<JSException>(() => cut.InvokeAsync(handler.InvokeAsync));
+        }
     }
 
     [Fact]

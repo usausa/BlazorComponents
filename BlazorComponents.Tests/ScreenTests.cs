@@ -82,6 +82,6 @@ public sealed class ScreenTests : BunitContext
 
         controller.VerifyInvoke("dispose");
         Assert.Equal(0, raised);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => screen.KeepScreenOnAsync(true).AsTask());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => screen.KeepScreenOnAsync(true));
     }
 }

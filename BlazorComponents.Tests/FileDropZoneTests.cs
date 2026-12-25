@@ -1,5 +1,6 @@
 namespace BlazorComponents;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
@@ -77,7 +78,7 @@ public sealed class FileDropZoneTests : BunitContext
         module.SetupVoid("open", static _ => true).SetVoidResult();
 
         var cut = Render<FileDropZone>();
-        await cut.InvokeAsync(() => cut.Instance.OpenFilePickerAsync().AsTask());
+        await cut.InvokeAsync(cut.Instance.OpenFilePickerAsync);
 
         module.VerifyInvoke("open");
     }
@@ -90,9 +91,22 @@ public sealed class FileDropZoneTests : BunitContext
         module.SetupVoid("open", static _ => true).SetException(new JSDisconnectedException("disconnected"));
 
         var cut = Render<FileDropZone>();
-        await cut.InvokeAsync(() => cut.Instance.OpenFilePickerAsync().AsTask());
+        await cut.InvokeAsync(cut.Instance.OpenFilePickerAsync);
 
         module.VerifyInvoke("open");
+    }
+
+    [Fact]
+    public async Task OpenFilePickerFailureReachesEventHandler()
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        module.SetupModule("attach", static _ => true);
+        module.SetupVoid("open", static _ => true).SetException(new JSException("failed"));
+
+        var cut = Render<FileDropZone>();
+        var clicked = EventCallback.Factory.Create(this, cut.Instance.OpenFilePickerAsync);
+
+        await Assert.ThrowsAsync<JSException>(() => cut.InvokeAsync(clicked.InvokeAsync));
     }
 
     [Fact]
@@ -114,7 +128,7 @@ public sealed class FileDropZoneTests : BunitContext
         Services.AddSingleton<IJSRuntime>(new FakeScriptRuntime("import", new TaskCompletionSource().Task));
 
         var zone = Render<FileDropZone>().Instance;
-        var opening = zone.OpenFilePickerAsync().AsTask();
+        var opening = zone.OpenFilePickerAsync();
         await DisposeComponentsAsync();
 
         Assert.Null(await Record.ExceptionAsync(() => opening));

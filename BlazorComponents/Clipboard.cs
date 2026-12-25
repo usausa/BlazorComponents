@@ -18,7 +18,7 @@ internal sealed class Clipboard : IClipboard, IAsyncDisposable
         module = new ScriptModule(jsRuntime, ModulePath);
     }
 
-    public async ValueTask<bool> SetTextAsync(string text)
+    public async Task<bool> SetTextAsync(string text)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 

@@ -87,6 +87,6 @@ public sealed class ClipboardTests : BunitContext
 
         await clipboard.DisposeAsync();
 
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => clipboard.SetTextAsync("text").AsTask());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => clipboard.SetTextAsync("text"));
     }
 }

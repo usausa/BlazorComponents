@@ -93,7 +93,7 @@ public sealed class SpeakerTests : BunitContext
         speaker.SpeakingChanged += (_, _) => values.Add(speaker.IsSpeaking);
         await speaker.PrepareAsync();
 
-        var task = speaker.SpeakAsync("text").AsTask();
+        var task = speaker.SpeakAsync("text");
         Assert.True(speaker.IsSpeaking);
         speak.SetResult(false);
         var result = await task.ConfigureAwait(true);
@@ -153,6 +153,6 @@ public sealed class SpeakerTests : BunitContext
 
         controller.VerifyInvoke("dispose");
         Assert.Equal(0, raised);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => speaker.PlayAsync(new Tone(880, 200)).AsTask());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => speaker.PlayAsync(new Tone(880, 200)));
     }
 }

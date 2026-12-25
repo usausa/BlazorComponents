@@ -6,7 +6,7 @@ public interface IScreen
 
     bool IsScreenKeptOn { get; }
 
-    ValueTask KeepScreenOnAsync(bool value);
+    Task KeepScreenOnAsync(bool value);
 
-    ValueTask KeepFullscreenAsync(bool value);
+    Task KeepFullscreenAsync(bool value);
 }

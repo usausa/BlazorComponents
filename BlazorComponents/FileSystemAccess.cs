@@ -19,13 +19,13 @@ internal sealed class FileSystemAccess : IFileSystemAccess, IAsyncDisposable
         module = new ScriptModule(jsRuntime, ModulePath);
     }
 
-    public async ValueTask<FileSaveResult> SaveAsync(string fileName, string contentType, byte[] bytes, CancellationToken cancellationToken = default)
+    public async Task<FileSaveResult> SaveAsync(string fileName, string contentType, byte[] bytes, CancellationToken cancellationToken = default)
     {
         using var stream = new MemoryStream(bytes, false);
         return await SaveAsync(fileName, contentType, stream, cancellationToken).ConfigureAwait(true);
     }
 
-    public async ValueTask<FileSaveResult> SaveAsync(string fileName, string contentType, Stream stream, CancellationToken cancellationToken = default)
+    public async Task<FileSaveResult> SaveAsync(string fileName, string contentType, Stream stream, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 
@@ -46,7 +46,7 @@ internal sealed class FileSystemAccess : IFileSystemAccess, IAsyncDisposable
         return FileSaveResult.Saved;
     }
 
-    public async ValueTask<FileSaveResult> SaveAsync(string fileName, string contentType, Uri url, CancellationToken cancellationToken = default)
+    public async Task<FileSaveResult> SaveAsync(string fileName, string contentType, Uri url, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 

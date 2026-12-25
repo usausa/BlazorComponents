@@ -10,13 +10,13 @@ public interface ISpeaker
 
     bool IsSpeaking { get; }
 
-    ValueTask PrepareAsync();
+    Task PrepareAsync();
 
-    ValueTask<bool> PlayAsync(params IEnumerable<Tone> tones);
+    Task<bool> PlayAsync(params IEnumerable<Tone> tones);
 
-    ValueTask<bool> SpeakAsync(string text, SpeechOptions? options = null);
+    Task<bool> SpeakAsync(string text, SpeechOptions? options = null);
 
-    ValueTask CancelAsync();
+    Task CancelAsync();
 
-    ValueTask<IReadOnlyList<SpeechVoice>> GetVoicesAsync();
+    Task<IReadOnlyList<SpeechVoice>> GetVoicesAsync();
 }

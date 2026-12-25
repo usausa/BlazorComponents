@@ -76,11 +76,11 @@
 
     private long Percent => (progress is null) || (progress.TotalBytes == 0) ? 0 : progress.LoadedBytes * 100 / progress.TotalBytes;
 
-    private Task SelectFilesAsync() => upload.OpenFilePickerAsync().AsTask();
+    private Task SelectFilesAsync() => upload.OpenFilePickerAsync();
 
-    private Task SelectFolderAsync() => upload.OpenFolderPickerAsync().AsTask();
+    private Task SelectFolderAsync() => upload.OpenFolderPickerAsync();
 
-    private Task CancelAsync() => upload.CancelAsync().AsTask();
+    private Task CancelAsync() => upload.CancelAsync();
 
     private void OnStarting(FileUploadStartingEventArgs e)
     {

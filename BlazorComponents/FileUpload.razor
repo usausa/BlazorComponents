@@ -139,13 +139,13 @@
         }
     }
 
-    public ValueTask OpenFilePickerAsync() =>
+    public Task OpenFilePickerAsync() =>
         InvokeZoneAsync("open", false);
 
-    public ValueTask OpenFolderPickerAsync() =>
+    public Task OpenFolderPickerAsync() =>
         InvokeZoneAsync("open", true);
 
-    public ValueTask CancelAsync() =>
+    public Task CancelAsync() =>
         InvokeZoneAsync("cancel");
 
     [JSInvokable]
@@ -216,7 +216,7 @@
         }
     }
 
-    private async ValueTask InvokeZoneAsync(string identifier, params object?[] args)
+    private async Task InvokeZoneAsync(string identifier, params object?[] args)
     {
         if (zone is null)
         {

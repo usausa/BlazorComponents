@@ -29,7 +29,7 @@ internal sealed class Speaker : ISpeaker, IAsyncDisposable
 
     public bool IsSpeaking { get; private set; }
 
-    public async ValueTask PrepareAsync()
+    public async Task PrepareAsync()
     {
         bool ready;
         try
@@ -45,7 +45,7 @@ internal sealed class Speaker : ISpeaker, IAsyncDisposable
         NotifyReady(ready);
     }
 
-    public async ValueTask<bool> PlayAsync(params IEnumerable<Tone> tones)
+    public async Task<bool> PlayAsync(params IEnumerable<Tone> tones)
     {
         int[][] values = [.. tones.Select(static int[] (t) => [t.Frequency, t.Duration, t.Delay])];
         try
@@ -59,7 +59,7 @@ internal sealed class Speaker : ISpeaker, IAsyncDisposable
         }
     }
 
-    public async ValueTask<bool> SpeakAsync(string text, SpeechOptions? options = null)
+    public async Task<bool> SpeakAsync(string text, SpeechOptions? options = null)
     {
         var settings = options ?? DefaultOptions;
         try
@@ -84,7 +84,7 @@ internal sealed class Speaker : ISpeaker, IAsyncDisposable
         }
     }
 
-    public async ValueTask CancelAsync()
+    public async Task CancelAsync()
     {
         try
         {
@@ -97,7 +97,7 @@ internal sealed class Speaker : ISpeaker, IAsyncDisposable
     }
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties, typeof(SpeechVoice))]
-    public async ValueTask<IReadOnlyList<SpeechVoice>> GetVoicesAsync()
+    public async Task<IReadOnlyList<SpeechVoice>> GetVoicesAsync()
     {
         try
         {

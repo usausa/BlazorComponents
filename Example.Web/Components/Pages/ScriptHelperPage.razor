@@ -30,13 +30,13 @@
 @code {
     private string content = "Hello, BlazorComponents!";
 
-    private Task FocusAsync() => JSRuntime.SetFocus("name").AsTask();
+    private Task FocusAsync() => JSRuntime.SetFocus("name");
 
-    private Task SaveAsync() => JSRuntime.SaveAsFile("example.txt", "text/plain", Encoding.UTF8.GetBytes(content)).AsTask();
+    private Task SaveAsync() => JSRuntime.SaveAsFile("example.txt", "text/plain", Encoding.UTF8.GetBytes(content));
 
-    private Task OpenAsync() => JSRuntime.OpenNewWindow("text/plain", Encoding.UTF8.GetBytes(content)).AsTask();
+    private Task OpenAsync() => JSRuntime.OpenNewWindow("text/plain", Encoding.UTF8.GetBytes(content));
 
-    private Task BackAsync() => JSRuntime.HistoryBack().AsTask();
+    private Task BackAsync() => JSRuntime.HistoryBack();
 
-    private Task ForwardAsync() => JSRuntime.HistoryForward().AsTask();
+    private Task ForwardAsync() => JSRuntime.HistoryForward();
 }

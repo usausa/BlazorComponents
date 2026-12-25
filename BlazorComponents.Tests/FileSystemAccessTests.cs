@@ -112,8 +112,8 @@ public sealed class FileSystemAccessTests : BunitContext
         var access = new FileSystemAccess(new FakeScriptRuntime("pick", Task.FromException(new JSDisconnectedException("disconnected"))));
         var urlAccess = new FileSystemAccess(new FakeScriptRuntime("saveUrl", Task.FromException(new JSDisconnectedException("disconnected"))));
 
-        await Assert.ThrowsAsync<JSDisconnectedException>(() => access.SaveAsync("report.pdf", "application/pdf", [1], TestContext.Current.CancellationToken).AsTask());
-        await Assert.ThrowsAsync<JSDisconnectedException>(() => urlAccess.SaveAsync("report.pdf", "application/pdf", new Uri("files/report.pdf", UriKind.Relative), TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<JSDisconnectedException>(() => access.SaveAsync("report.pdf", "application/pdf", [1], TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<JSDisconnectedException>(() => urlAccess.SaveAsync("report.pdf", "application/pdf", new Uri("files/report.pdf", UriKind.Relative), TestContext.Current.CancellationToken));
 
         await access.DisposeAsync();
         await urlAccess.DisposeAsync();
@@ -126,7 +126,7 @@ public sealed class FileSystemAccessTests : BunitContext
 
         await access.DisposeAsync();
 
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => access.SaveAsync("report.pdf", "application/pdf", [1], TestContext.Current.CancellationToken).AsTask());
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => access.SaveAsync("report.pdf", "application/pdf", new Uri("files/report.pdf", UriKind.Relative), TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => access.SaveAsync("report.pdf", "application/pdf", [1], TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => access.SaveAsync("report.pdf", "application/pdf", new Uri("files/report.pdf", UriKind.Relative), TestContext.Current.CancellationToken));
     }
 }

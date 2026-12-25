@@ -19,7 +19,7 @@ internal sealed class Screen : IScreen, IAsyncDisposable
 
     public bool IsScreenKeptOn { get; private set; }
 
-    public async ValueTask KeepScreenOnAsync(bool value)
+    public async Task KeepScreenOnAsync(bool value)
     {
         bool kept;
         try
@@ -35,7 +35,7 @@ internal sealed class Screen : IScreen, IAsyncDisposable
         NotifyScreenKeptOn(kept);
     }
 
-    public async ValueTask KeepFullscreenAsync(bool value)
+    public async Task KeepFullscreenAsync(bool value)
     {
         try
         {

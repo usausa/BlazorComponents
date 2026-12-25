@@ -2,5 +2,5 @@ namespace BlazorComponents;
 
 public interface IClipboard
 {
-    ValueTask<bool> SetTextAsync(string text);
+    Task<bool> SetTextAsync(string text);
 }
