@@ -12,7 +12,7 @@ public sealed class ScriptModule : IAsyncDisposable
 
     private readonly Lock sync = new();
 
-    private readonly List<PendingCall> pending = [];
+    private readonly List<IPendingCall> pending = [];
 
     private readonly IJSRuntime runtime;
 
@@ -30,22 +30,22 @@ public sealed class ScriptModule : IAsyncDisposable
 
     public string Path { get; }
 
-    public async ValueTask InvokeVoidAsync(string identifier, params object?[]? args) =>
-        await InvokeAsync<IJSVoidResult>(identifier, args).ConfigureAwait(false);
+    public Task InvokeVoidAsync(string identifier, params object?[]? args) =>
+        InvokeAsync<IJSVoidResult>(identifier, args);
 
-    public async ValueTask InvokeVoidAsync(string identifier, CancellationToken cancellationToken, params object?[]? args) =>
-        await InvokeAsync<IJSVoidResult>(identifier, cancellationToken, args).ConfigureAwait(false);
+    public Task InvokeVoidAsync(string identifier, CancellationToken cancellationToken, params object?[]? args) =>
+        InvokeAsync<IJSVoidResult>(identifier, cancellationToken, args);
 
-    public ValueTask<TValue> InvokeAsync<[DynamicallyAccessedMembers(JsonSerialized)] TValue>(string identifier, params object?[]? args) =>
+    public Task<TValue> InvokeAsync<[DynamicallyAccessedMembers(JsonSerialized)] TValue>(string identifier, params object?[]? args) =>
         InvokeCoreAsync<TValue>(identifier, null, args);
 
-    public ValueTask<TValue> InvokeAsync<[DynamicallyAccessedMembers(JsonSerialized)] TValue>(string identifier, CancellationToken cancellationToken, params object?[]? args) =>
+    public Task<TValue> InvokeAsync<[DynamicallyAccessedMembers(JsonSerialized)] TValue>(string identifier, CancellationToken cancellationToken, params object?[]? args) =>
         InvokeCoreAsync<TValue>(identifier, cancellationToken, args);
 
     public ValueTask DisposeAsync()
     {
         IJSObjectReference? loaded;
-        PendingCall[] calls;
+        IPendingCall[] calls;
         lock (sync)
         {
             if (disposed)
@@ -74,7 +74,7 @@ public sealed class ScriptModule : IAsyncDisposable
         cancellationToken is { } token ? loaded.InvokeAsync<TValue>(identifier, token, args) : loaded.InvokeAsync<TValue>(identifier, args);
 #pragma warning restore BL0016
 
-    private ValueTask<TValue> InvokeCoreAsync<[DynamicallyAccessedMembers(JsonSerialized)] TValue>(string identifier, CancellationToken? cancellationToken, object?[]? args)
+    private Task<TValue> InvokeCoreAsync<[DynamicallyAccessedMembers(JsonSerialized)] TValue>(string identifier, CancellationToken? cancellationToken, object?[]? args)
     {
         IJSObjectReference? loaded;
         lock (sync)
@@ -91,11 +91,11 @@ public sealed class ScriptModule : IAsyncDisposable
                     loading = LoadAsync();
                 }
 
-                return new ValueTask<TValue>(call.Completion);
+                return call.Task;
             }
         }
 
-        return InvokeModuleAsync<TValue>(loaded, identifier, cancellationToken, args);
+        return InvokeModuleAsync<TValue>(loaded, identifier, cancellationToken, args).AsTask();
     }
 
     private async Task LoadAsync()
@@ -106,7 +106,7 @@ public sealed class ScriptModule : IAsyncDisposable
         if (!import.IsCompletedSuccessfully)
         {
             var exception = import.Exception?.InnerException ?? new TaskCanceledException(import);
-            PendingCall[] calls;
+            IPendingCall[] calls;
             lock (sync)
             {
                 loading = null;
@@ -125,7 +125,7 @@ public sealed class ScriptModule : IAsyncDisposable
         var loaded = await import.ConfigureAwait(false);
         while (true)
         {
-            PendingCall[] calls;
+            IPendingCall[] calls;
             lock (sync)
             {
                 if (disposed)
@@ -157,55 +157,53 @@ public sealed class ScriptModule : IAsyncDisposable
         await runtime.InvokeAsync<IJSObjectReference>("import", Path).ConfigureAwait(false);
 #pragma warning restore BL0016
 
-    private abstract class PendingCall
+    private interface IPendingCall
     {
-        public abstract void Run(IJSObjectReference loaded);
+        void Run(IJSObjectReference loaded);
 
-        public abstract void Fail(Exception exception);
+        void Fail(Exception exception);
     }
 
-    private sealed class PendingCall<[DynamicallyAccessedMembers(JsonSerialized)] TValue> : PendingCall
+    private sealed class PendingCall<[DynamicallyAccessedMembers(JsonSerialized)] TValue> : TaskCompletionSource<TValue>, IPendingCall
     {
-        private readonly TaskCompletionSource<TValue> source = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
         private readonly string identifier;
 
         private readonly CancellationToken? cancellationToken;
 
         private readonly object?[]? args;
 
+        private readonly CancellationTokenRegistration registration;
+
         public PendingCall(string identifier, CancellationToken? cancellationToken, object?[]? args)
+            : base(TaskCreationOptions.RunContinuationsAsynchronously)
         {
             this.identifier = identifier;
             this.cancellationToken = cancellationToken;
             this.args = args;
+            registration = cancellationToken?.UnsafeRegister(static (state, token) => ((PendingCall<TValue>)state!).TrySetCanceled(token), this) ?? default;
         }
 
-        public Task<TValue> Completion => source.Task;
+        public void Run(IJSObjectReference loaded)
+        {
+            registration.Dispose();
+            if (!Task.IsCompleted)
+            {
+                _ = CompleteAsync(loaded);
+            }
+        }
 
-        public override void Run(IJSObjectReference loaded) =>
-            _ = CompleteAsync(loaded);
-
-        public override void Fail(Exception exception) =>
-            source.TrySetException(exception);
+        public void Fail(Exception exception)
+        {
+            registration.Dispose();
+            TrySetException(exception);
+        }
 
         private async Task CompleteAsync(IJSObjectReference loaded)
         {
             var call = InvokeCoreAsync(loaded);
             await ((Task)call).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-            if (call.IsCompletedSuccessfully)
-            {
-                source.TrySetResult(await call.ConfigureAwait(false));
-            }
-            else if (call.IsCanceled)
-            {
-                source.TrySetCanceled();
-            }
-            else
-            {
-                source.TrySetException(call.Exception!.InnerExceptions);
-            }
+            TrySetFromTask(call);
         }
 
         private async Task<TValue> InvokeCoreAsync(IJSObjectReference loaded) =>

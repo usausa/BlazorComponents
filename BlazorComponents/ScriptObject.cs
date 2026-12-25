@@ -25,8 +25,18 @@ internal sealed class ScriptObject<[DynamicallyAccessedMembers(DynamicallyAccess
 
     public Task<IJSObjectReference> GetAsync()
     {
+        if (creating is { IsCompletedSuccessfully: true } completed)
+        {
+            return completed;
+        }
+
         ObjectDisposedException.ThrowIf(disposed, owner);
-        return creating ??= CreateAsync();
+        if (creating is null or { IsCompleted: true })
+        {
+            creating = CreateAsync();
+        }
+
+        return creating;
     }
 
     public async ValueTask DisposeAsync()
@@ -36,6 +46,7 @@ internal sealed class ScriptObject<[DynamicallyAccessedMembers(DynamicallyAccess
         if (creating is { IsCompletedSuccessfully: true })
         {
             var created = await creating.ConfigureAwait(true);
+            creating = null;
             await created.ReleaseAsync("dispose").ConfigureAwait(true);
         }
 
@@ -45,7 +56,7 @@ internal sealed class ScriptObject<[DynamicallyAccessedMembers(DynamicallyAccess
 
     private async Task<IJSObjectReference> CreateAsync()
     {
-        reference = DotNetObjectReference.Create(owner);
+        reference ??= DotNetObjectReference.Create(owner);
         var created = await module.InvokeAsync<IJSObjectReference>("create", reference).ConfigureAwait(true);
         if (disposed)
         {

@@ -47,7 +47,7 @@ var answer = await module.InvokeAsync<string>("ask", cancellationToken, question
 await module.DisposeAsync();
 ```
 
-As with `IJSObjectReference`, a call with a `CancellationToken` waits without the default timeout of JavaScript calls.
+As with `IJSObjectReference`, a call with a `CancellationToken` waits without the default timeout of JavaScript calls. The token also cancels the call while the module is loading.
 
 ### MediaQuery
 
