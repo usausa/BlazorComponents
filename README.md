@@ -230,7 +230,7 @@ await listening.DisposeAsync();
 
 `RunLockedAsync` runs the action while the tab holds the lock of the name, so the actions with the same name run one at a time in all the tabs of the origin, including in the same tab. It returns the result of the action, and an exception of the action is thrown as it is. The browser releases the lock when the tab that holds it is closed or crashes, so without `timeout` the action waits until the lock is free. With `timeout`, the action runs without the lock when the lock is not taken in that time, and it also runs without the lock on a browser without the Web Locks API. In every case the action runs once.
 
-`TellAsync` sends a string to the other tabs of the origin, and `ListenAsync` receives the strings sent with the name until the returned object is disposed. The tab that tells does not receive its own message. On a browser without `BroadcastChannel`, nothing is sent or received.
+`TellAsync` sends a string to the other tabs of the origin, and `ListenAsync` receives the strings sent with the name until the returned object is disposed. The tab that tells does not receive its own message. An exception thrown by a method that receives the string is logged, except for a cancellation or a disconnected circuit, and the other methods still receive it. On a browser without `BroadcastChannel`, nothing is sent or received.
 
 ### IClipboard
 

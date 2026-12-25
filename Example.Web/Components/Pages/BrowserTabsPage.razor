@@ -54,7 +54,7 @@
     public ValueTask DisposeAsync() =>
         listening?.DisposeAsync() ?? ValueTask.CompletedTask;
 
-    private Task TellAsync() => Tabs.TellAsync(ChannelName, message).AsTask();
+    private Task TellAsync() => Tabs.TellAsync(ChannelName, message);
 
     private Task RunLockedAsync() => RunAsync(null);
 

@@ -1,37 +1,43 @@
 namespace BlazorComponents;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 internal sealed class BrowserTabs : IBrowserTabs, IAsyncDisposable
 {
     private const string ModulePath = "./_content/Components.Blazor/browser-tabs.js";
 
+    private readonly ILogger<BrowserTabs> log;
+
     private readonly List<Listener> listeners = [];
 
     private readonly ScriptObject<BrowserTabs> script;
 
+    private Listener[]? snapshot;
+
     private bool disposed;
 
-    public BrowserTabs(IJSRuntime jsRuntime)
+    public BrowserTabs(ILogger<BrowserTabs> log, IJSRuntime jsRuntime)
     {
+        this.log = log;
         script = new ScriptObject<BrowserTabs>(jsRuntime, ModulePath, this);
     }
 
-    public async ValueTask RunLockedAsync(string name, Func<Task> action, TimeSpan? timeout = null) =>
-        await RunLockedAsync(
+    public Task RunLockedAsync(string name, Func<Task> action, TimeSpan? timeout = null) =>
+        RunLockedAsync(
             name,
             async () =>
             {
                 await action().ConfigureAwait(true);
                 return true;
             },
-            timeout).ConfigureAwait(true);
+            timeout);
 
-    public async ValueTask<T> RunLockedAsync<T>(string name, Func<Task<T>> action, TimeSpan? timeout = null)
+    public async Task<T> RunLockedAsync<T>(string name, Func<Task<T>> action, TimeSpan? timeout = null)
     {
         var locked = new LockedAction<T>(action);
         using var reference = DotNetObjectReference.Create(locked);
-        var milliseconds = timeout is { } value ? (long)value.TotalMilliseconds : -1;
+        var milliseconds = timeout is { Ticks: <= Int32.MaxValue * TimeSpan.TicksPerMillisecond } value ? (long)value.TotalMilliseconds : -1;
         bool acquired;
         try
         {
@@ -48,23 +54,30 @@ internal sealed class BrowserTabs : IBrowserTabs, IAsyncDisposable
             : await action().ConfigureAwait(true);
     }
 
-    public async ValueTask<IAsyncDisposable> ListenAsync(string name, Func<string, Task> received)
+    public async Task<IAsyncDisposable> ListenAsync(string name, Func<string, Task> received)
     {
         var listener = new Listener(this, name, received);
         try
         {
             var controller = await script.GetAsync().ConfigureAwait(true);
             listeners.Add(listener);
+            snapshot = null;
             await controller.InvokeVoidAsync("listen", name).ConfigureAwait(true);
         }
         catch (JSDisconnectedException)
         {
         }
+        catch
+        {
+            listeners.Remove(listener);
+            snapshot = null;
+            throw;
+        }
 
         return listener;
     }
 
-    public async ValueTask TellAsync(string name, string message)
+    public async Task TellAsync(string name, string message)
     {
         try
         {
@@ -79,21 +92,50 @@ internal sealed class BrowserTabs : IBrowserTabs, IAsyncDisposable
     [JSInvokable]
     public async Task NotifyMessage(string name, string message)
     {
-        foreach (var listener in listeners.Where(x => x.Name == name).ToArray())
+        var targets = snapshot ??= [.. listeners];
+        for (var i = IndexOf(targets, name, 0); i >= 0; i = IndexOf(targets, name, i + 1))
         {
-            await listener.Received(message).ConfigureAwait(true);
+            try
+            {
+                await targets[i].Received(message).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not (JSDisconnectedException or OperationCanceledException))
+            {
+                log.ErrorTabListenerFailed(ex, name);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (OperationCanceledException)
+            {
+            }
         }
+    }
+
+    private static int IndexOf(Listener[] targets, string name, int start)
+    {
+        for (var i = start; i < targets.Length; i++)
+        {
+            if (targets[i].Name == name)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     public async ValueTask DisposeAsync()
     {
         disposed = true;
         listeners.Clear();
+        snapshot = null;
         await script.DisposeAsync().ConfigureAwait(true);
     }
 
     private async ValueTask RemoveAsync(Listener listener)
     {
+        snapshot = null;
         if (!listeners.Remove(listener) || disposed || listeners.Exists(x => x.Name == listener.Name))
         {
             return;

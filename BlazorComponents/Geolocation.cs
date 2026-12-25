@@ -13,9 +13,9 @@ internal sealed class Geolocation : IGeolocation, IAsyncDisposable
         script = new ScriptObject<Geolocation>(jsRuntime, ModulePath, this);
     }
 
-    public async ValueTask<GeolocationResult> GetLocationAsync(bool highAccuracy = false, TimeSpan? timeout = null)
+    public async Task<GeolocationResult> GetLocationAsync(bool highAccuracy = false, TimeSpan? timeout = null)
     {
-        var milliseconds = timeout is { } value ? (long)value.TotalMilliseconds : -1;
+        var milliseconds = timeout is { Ticks: <= Int32.MaxValue * TimeSpan.TicksPerMillisecond } value ? (long)value.TotalMilliseconds : -1;
         double[] values;
         try
         {

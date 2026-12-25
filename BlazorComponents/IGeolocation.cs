@@ -2,5 +2,5 @@ namespace BlazorComponents;
 
 public interface IGeolocation
 {
-    ValueTask<GeolocationResult> GetLocationAsync(bool highAccuracy = false, TimeSpan? timeout = null);
+    Task<GeolocationResult> GetLocationAsync(bool highAccuracy = false, TimeSpan? timeout = null);
 }

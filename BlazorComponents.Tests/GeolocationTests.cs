@@ -46,6 +46,24 @@ public sealed class GeolocationTests : BunitContext
         await geolocation.DisposeAsync();
     }
 
+    [Theory]
+    [InlineData(-1, -1)]
+    [InlineData(2147483647, 2147483647)]
+    [InlineData(2147483648, -1)]
+    [InlineData(922337203685477, -1)]
+    public async Task TreatsTooLongTimeoutAsInfinite(long timeout, long expected)
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        var controller = module.SetupModule("create", static _ => true);
+        controller.Setup<double[]>("getLocation", static _ => true).SetResult([4]);
+        var geolocation = new Geolocation(JSInterop.JSRuntime);
+
+        await geolocation.GetLocationAsync(timeout: TimeSpan.FromMilliseconds(timeout));
+
+        Assert.Equal(expected, controller.VerifyInvoke("getLocation").Arguments[1]);
+        await geolocation.DisposeAsync();
+    }
+
     [Fact]
     public async Task DisposeReleasesController()
     {
@@ -59,6 +77,6 @@ public sealed class GeolocationTests : BunitContext
         await geolocation.DisposeAsync();
 
         controller.VerifyInvoke("dispose");
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => geolocation.GetLocationAsync().AsTask());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => geolocation.GetLocationAsync());
     }
 }
