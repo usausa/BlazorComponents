@@ -1,5 +1,9 @@
 namespace BlazorComponents;
 
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+
 public sealed class SortableZoneTests : BunitContext
 {
     private const string ModulePath = "./_content/Components.Blazor/sortable-zone.js";
@@ -117,6 +121,25 @@ public sealed class SortableZoneTests : BunitContext
     }
 
     [Fact]
+    public async Task HandlerFailureReachesErrorBoundary()
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        module.SetupModule("attach", static _ => true);
+        var failure = new InvalidOperationException("failed");
+
+        var cut = Render<ErrorBoundary>(parameters => parameters
+            .Add(static p => p.ErrorContent, static e => $"<p>{e.Message}</p>")
+            .AddChildContent<SortableZone>(child => child
+                .Add(static p => p.OnMove, Fail)));
+        var zone = cut.FindComponent<SortableZone>().Instance;
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(() => zone.NotifyMove("list", 0, 1))));
+        Assert.Equal("failed", cut.Find("p").TextContent);
+
+        void Fail() => throw failure;
+    }
+
+    [Fact]
     public async Task NotifyMoveUsesGeneratedName()
     {
         var module = JSInterop.SetupModule(ModulePath);
@@ -132,6 +155,16 @@ public sealed class SortableZoneTests : BunitContext
 
         Assert.NotNull(moved);
         Assert.Equal((name, name), (moved.From, moved.To));
+    }
+
+    [Fact]
+    public void AttachIgnoresDisconnectedRuntime()
+    {
+        Services.AddSingleton<IJSRuntime>(new FakeScriptRuntime("attach", Task.FromException(new JSDisconnectedException("disconnected"))));
+
+        Render<SortableZone>();
+
+        Assert.False(Renderer.UnhandledException.IsCompleted);
     }
 
     [Fact]

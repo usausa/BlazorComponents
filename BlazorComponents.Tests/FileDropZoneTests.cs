@@ -1,5 +1,8 @@
 namespace BlazorComponents;
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+
 public sealed class FileDropZoneTests : BunitContext
 {
     private const string ModulePath = "./_content/Components.Blazor/file-drop-zone.js";
@@ -77,6 +80,54 @@ public sealed class FileDropZoneTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.OpenFilePickerAsync().AsTask());
 
         module.VerifyInvoke("open");
+    }
+
+    [Fact]
+    public async Task OpenFilePickerIgnoresDisconnectedRuntime()
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        module.SetupModule("attach", static _ => true);
+        module.SetupVoid("open", static _ => true).SetException(new JSDisconnectedException("disconnected"));
+
+        var cut = Render<FileDropZone>();
+        await cut.InvokeAsync(() => cut.Instance.OpenFilePickerAsync().AsTask());
+
+        module.VerifyInvoke("open");
+    }
+
+    [Fact]
+    public async Task OpenFilePickerDoesNothingAfterDispose()
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        module.SetupModule("attach", static _ => true);
+
+        var zone = Render<FileDropZone>().Instance;
+        await DisposeComponentsAsync();
+        await zone.OpenFilePickerAsync();
+
+        module.VerifyNotInvoke("open");
+    }
+
+    [Fact]
+    public async Task OpenFilePickerDoesNothingWhenDisposedWhileLoading()
+    {
+        Services.AddSingleton<IJSRuntime>(new FakeScriptRuntime("import", new TaskCompletionSource().Task));
+
+        var zone = Render<FileDropZone>().Instance;
+        var opening = zone.OpenFilePickerAsync().AsTask();
+        await DisposeComponentsAsync();
+
+        Assert.Null(await Record.ExceptionAsync(() => opening));
+    }
+
+    [Fact]
+    public void AttachIgnoresDisconnectedRuntime()
+    {
+        Services.AddSingleton<IJSRuntime>(new FakeScriptRuntime("attach", Task.FromException(new JSDisconnectedException("disconnected"))));
+
+        Render<FileDropZone>();
+
+        Assert.False(Renderer.UnhandledException.IsCompleted);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 @using Microsoft.JSInterop
+@implements ICallbackOwner
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 
@@ -62,6 +63,10 @@
             {
                 return;
             }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
 
             if (disposed)
             {
@@ -112,11 +117,15 @@
 
         if (Open)
         {
-            await OpenChanged.InvokeAsync(false).ConfigureAwait(true);
+            await OpenChanged.NotifyAsync(false, this).ConfigureAwait(true);
         }
 
-        await OnClose.InvokeAsync(returnValue).ConfigureAwait(true);
+        await OnClose.NotifyAsync(returnValue, this).ConfigureAwait(true);
     }
+
+    bool ICallbackOwner.IsDisposed => disposed;
+
+    Task ICallbackOwner.DispatchExceptionAsync(Exception exception) => DispatchExceptionAsync(exception);
 
     public async ValueTask DisposeAsync()
     {

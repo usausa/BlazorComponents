@@ -3,7 +3,7 @@ namespace BlazorComponents;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
-public sealed class HotKey : ComponentBase, IAsyncDisposable
+public sealed class HotKey : ComponentBase, ICallbackOwner, IAsyncDisposable
 {
     private const string ModulePath = "./_content/Components.Blazor/hot-key.js";
 
@@ -65,6 +65,10 @@ public sealed class HotKey : ComponentBase, IAsyncDisposable
             {
                 return;
             }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
 
             if (disposed)
             {
@@ -92,7 +96,11 @@ public sealed class HotKey : ComponentBase, IAsyncDisposable
 
     [JSInvokable]
     public Task NotifyPressed() =>
-        disposed ? Task.CompletedTask : OnPressed.InvokeAsync();
+        disposed ? Task.CompletedTask : OnPressed.NotifyAsync(this);
+
+    bool ICallbackOwner.IsDisposed => disposed;
+
+    Task ICallbackOwner.DispatchExceptionAsync(Exception exception) => DispatchExceptionAsync(exception);
 
     public async ValueTask DisposeAsync()
     {

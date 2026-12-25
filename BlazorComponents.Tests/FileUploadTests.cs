@@ -1,7 +1,9 @@
 namespace BlazorComponents;
 
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 
 public sealed class FileUploadTests : BunitContext
 {
@@ -75,6 +77,45 @@ public sealed class FileUploadTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal("drag-over,False,,True,False,True", string.Join(',', zone.VerifyInvoke("update").Arguments)));
         Assert.Single(module.Invocations["attach"]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ThrowsForNonPositiveConcurrency(int concurrency)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => Render<FileUpload>(parameters => parameters
+            .Add(static p => p.Url, "/upload")
+            .Add(static p => p.Concurrency, concurrency)));
+
+        Assert.Contains($"'{nameof(FileUpload.Concurrency)}'. value=[{concurrency}]", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThrowsWhenConcurrencyBecomesNonPositive()
+    {
+        var cut = Render<FileUpload>(static parameters => parameters
+            .Add(static p => p.Url, "/upload"));
+
+        Assert.Throws<InvalidOperationException>(() => cut.Render(static parameters => parameters
+            .Add(static p => p.Concurrency, 0)));
+    }
+
+    [Fact]
+    public async Task StartsWithConcurrency()
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        module.SetupModule("attach", static _ => true);
+
+        var cut = Render<FileUpload>(static parameters => parameters
+            .Add(static p => p.Url, "/upload")
+            .Add(static p => p.Concurrency, 1));
+        await cut.WaitForAssertionAsync(() => module.VerifyInvoke("attach"));
+
+        var start = await cut.InvokeAsync(() => cut.Instance.NotifyStarting(0, 0, 0));
+
+        Assert.NotNull(start);
+        Assert.Equal(1, start[2]);
     }
 
     [Fact]
@@ -217,6 +258,42 @@ public sealed class FileUploadTests : BunitContext
         Assert.Equal(expected, values);
     }
 
+    [Theory]
+    [InlineData(nameof(FileUpload.OnStarting))]
+    [InlineData(nameof(FileUpload.UploadingChanged))]
+    [InlineData(nameof(FileUpload.OnProgress))]
+    [InlineData(nameof(FileUpload.OnCompleted))]
+    public async Task HandlerFailureReachesErrorBoundary(string name)
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        var zone = module.SetupModule("attach", static _ => true);
+        zone.Setup<FileUploadEntry[]>("entries", static _ => true).SetResult([new("a.txt", false, 10)]);
+        var failure = new InvalidOperationException("failed");
+
+        var cut = Render<ErrorBoundary>(parameters => parameters
+            .Add(static p => p.ErrorContent, static e => $"<p>{e.Message}</p>")
+            .AddChildContent<FileUpload>(child => child
+                .Add(static p => p.Url, "/upload")
+                .Add(static p => p.OnStarting, Handler(nameof(FileUpload.OnStarting)))
+                .Add(static p => p.UploadingChanged, Handler(nameof(FileUpload.UploadingChanged)))
+                .Add(static p => p.OnProgress, Handler(nameof(FileUpload.OnProgress)))
+                .Add(static p => p.OnCompleted, Handler(nameof(FileUpload.OnCompleted)))));
+        await cut.WaitForAssertionAsync(() => module.VerifyInvoke("attach"));
+        var upload = cut.FindComponent<FileUpload>().Instance;
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(NotifyAsync)));
+        Assert.Equal("failed", cut.Find("p").TextContent);
+
+        Action Handler(string callback) => callback == name ? () => throw failure : static () => { };
+
+        Task NotifyAsync() => name switch
+        {
+            nameof(FileUpload.OnProgress) => upload.NotifyProgress(0, 1, 0, 10, "a.txt"),
+            nameof(FileUpload.OnCompleted) => upload.NotifyCompleted(1, 0, false, 0),
+            _ => upload.NotifyStarting(1, 1, 10)
+        };
+    }
+
     [Fact]
     public async Task OpensPickers()
     {
@@ -248,6 +325,16 @@ public sealed class FileUploadTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.CancelAsync().AsTask());
 
         zone.VerifyInvoke("cancel");
+    }
+
+    [Fact]
+    public void AttachIgnoresDisconnectedRuntime()
+    {
+        Services.AddSingleton<IJSRuntime>(new FakeScriptRuntime("attach", Task.FromException(new JSDisconnectedException("disconnected"))));
+
+        Render<FileUpload>(static parameters => parameters.Add(static p => p.Url, "/upload"));
+
+        Assert.False(Renderer.UnhandledException.IsCompleted);
     }
 
     [Fact]

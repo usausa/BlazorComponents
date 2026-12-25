@@ -117,7 +117,7 @@ private async Task OnStarting(FileUploadStartingEventArgs e)
 }
 ```
 
-Files dropped on the zone, pasted with `Paste`, or picked with `OpenFilePickerAsync()` and `OpenFolderPickerAsync()` are posted to `Url` from the browser, one file per `multipart/form-data` request and up to `Concurrency` (4) requests at a time. Each request has `relativePath`, the path relative to the dropped or picked folder (the file name for a file), followed by the file in `FieldName` (`files`). The `Url` at the start is used until the end. Folders are taken only with `AllowFolders`; `Accept`, `Multiple`, `Disabled` and `DragOverClass` work as in `FileDropZone`. Drops while uploading are ignored, and disposing the component aborts the upload.
+Files dropped on the zone, pasted with `Paste`, or picked with `OpenFilePickerAsync()` and `OpenFolderPickerAsync()` are posted to `Url` from the browser, one file per `multipart/form-data` request and up to `Concurrency` requests at a time (4 by default; it must be 1 or more). Each request has `relativePath`, the path relative to the dropped or picked folder (the file name for a file), followed by the file in `FieldName` (`files`). The `Url` at the start is used until the end. Folders are taken only with `AllowFolders`; `Accept`, `Multiple`, `Disabled` and `DragOverClass` work as in `FileDropZone`. Drops while uploading are ignored, and disposing the component aborts the upload.
 
 `OnStarting` receives the top-level files and folders (`Entries`), `FileCount` and `TotalBytes`; set `Cancel` to stop, or add `Headers`. When `Url` is on the same origin, the antiforgery token is sent in the `RequestVerificationToken` header, so the endpoint can keep antiforgery validation. `OnProgress` is raised every 200 ms with the counts, the bytes and `CurrentPath`, the path of the file started last. `OnCompleted` receives the counts and the first 100 failures with their HTTP status (`0` when no response was received).
 
@@ -273,3 +273,9 @@ For large files, such as 250 MB or more, pass the URL of an endpoint that return
 `SaveAsync` waits while the user picks, without the default timeout of JavaScript calls (one minute on Blazor Server); pass `cancellationToken` to stop waiting.
 
 Browsers show the picker only shortly after a user operation, so call `SaveAsync` from a click or key event handler with the bytes or the stream at hand. With Blazor Server, the handler runs after a round trip to the server; when preparing the bytes takes more than a few seconds, the picker is refused and the file is downloaded. A stream and a URL are read only after the user picks, so open them first and make the content while reading.
+
+### Exceptions
+
+An exception thrown by a method passed to a component, such as `OnPressed`, reaches `ErrorBoundary` as with `@onclick`.
+
+When the circuit of Blazor Server is disconnected, the components and the script helper extensions do nothing, and the services return the result for a failure, such as `false`. `IFileSystemAccess.SaveAsync` and `ScriptModule` throw `JSDisconnectedException`. The services are disposed with the circuit, and throw `ObjectDisposedException` when called after that.

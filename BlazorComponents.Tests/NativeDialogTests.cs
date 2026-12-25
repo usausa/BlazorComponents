@@ -1,5 +1,9 @@
 namespace BlazorComponents;
 
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+
 public sealed class NativeDialogTests : BunitContext
 {
     private const string ModulePath = "./_content/Components.Blazor/native-dialog.js";
@@ -86,6 +90,29 @@ public sealed class NativeDialogTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal("False,False", string.Join(',', dialog.VerifyInvoke("update").Arguments)));
     }
 
+    [Theory]
+    [InlineData(nameof(NativeDialog.OpenChanged))]
+    [InlineData(nameof(NativeDialog.OnClose))]
+    public async Task HandlerFailureReachesErrorBoundary(string name)
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        module.SetupModule("attach", static _ => true);
+        var failure = new InvalidOperationException("failed");
+
+        var cut = Render<ErrorBoundary>(parameters => parameters
+            .Add(static p => p.ErrorContent, static e => $"<p>{e.Message}</p>")
+            .AddChildContent<NativeDialog>(child => child
+                .Add(static p => p.Open, true)
+                .Add(static p => p.OpenChanged, Handler(nameof(NativeDialog.OpenChanged)))
+                .Add(static p => p.OnClose, Handler(nameof(NativeDialog.OnClose)))));
+        var dialog = cut.FindComponent<NativeDialog>().Instance;
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(() => dialog.NotifyClose("ok"))));
+        Assert.Equal("failed", cut.Find("p").TextContent);
+
+        Action Handler(string callback) => callback == name ? () => throw failure : static () => { };
+    }
+
     [Fact]
     public async Task NotifyCloseUpdatesBindingAndRaisesOnClose()
     {
@@ -124,6 +151,16 @@ public sealed class NativeDialogTests : BunitContext
 
         Assert.Empty(opens);
         Assert.Equal(string.Empty, Assert.Single(values));
+    }
+
+    [Fact]
+    public void AttachIgnoresDisconnectedRuntime()
+    {
+        Services.AddSingleton<IJSRuntime>(new FakeScriptRuntime("attach", Task.FromException(new JSDisconnectedException("disconnected"))));
+
+        Render<NativeDialog>();
+
+        Assert.False(Renderer.UnhandledException.IsCompleted);
     }
 
     [Fact]

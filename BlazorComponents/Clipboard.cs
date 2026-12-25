@@ -24,12 +24,19 @@ internal sealed class Clipboard : IClipboard, IAsyncDisposable
 
         try
         {
-            await jsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text).ConfigureAwait(true);
-            return true;
+            try
+            {
+                await jsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text).ConfigureAwait(true);
+                return true;
+            }
+            catch (JSException)
+            {
+                return await module.InvokeAsync<bool>("copy", text).ConfigureAwait(true);
+            }
         }
-        catch (JSException)
+        catch (JSDisconnectedException)
         {
-            return await module.InvokeAsync<bool>("copy", text).ConfigureAwait(true);
+            return false;
         }
     }
 

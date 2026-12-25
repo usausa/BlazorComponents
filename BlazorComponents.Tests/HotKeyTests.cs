@@ -1,5 +1,9 @@
 namespace BlazorComponents;
 
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+
 public sealed class HotKeyTests : BunitContext
 {
     private const string ModulePath = "./_content/Components.Blazor/hot-key.js";
@@ -99,6 +103,26 @@ public sealed class HotKeyTests : BunitContext
     }
 
     [Fact]
+    public async Task HandlerFailureReachesErrorBoundary()
+    {
+        var module = JSInterop.SetupModule(ModulePath);
+        module.SetupModule("register", static _ => true);
+        var failure = new InvalidOperationException("failed");
+
+        var cut = Render<ErrorBoundary>(parameters => parameters
+            .Add(static p => p.ErrorContent, static e => $"<p>{e.Message}</p>")
+            .AddChildContent<HotKey>(child => child
+                .Add(static p => p.Key, "F2")
+                .Add(static p => p.OnPressed, Fail)));
+        var hotKey = cut.FindComponent<HotKey>().Instance;
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(hotKey.NotifyPressed)));
+        Assert.Equal("failed", cut.Find("p").TextContent);
+
+        void Fail() => throw failure;
+    }
+
+    [Fact]
     public void UpdatesWhenParametersChange()
     {
         var module = JSInterop.SetupModule(ModulePath);
@@ -129,6 +153,16 @@ public sealed class HotKeyTests : BunitContext
         cut.Render(static parameters => parameters.Add(static p => p.Disabled, true));
 
         cut.WaitForAssertion(() => Assert.Equal("F2,False,False,False,False,False,True,False,False,True", string.Join(',', registration.VerifyInvoke("update").Arguments)));
+    }
+
+    [Fact]
+    public void RegisterIgnoresDisconnectedRuntime()
+    {
+        Services.AddSingleton<IJSRuntime>(new FakeScriptRuntime("register", Task.FromException(new JSDisconnectedException("disconnected"))));
+
+        Render<HotKey>(static parameters => parameters.Add(static p => p.Key, "F2"));
+
+        Assert.False(Renderer.UnhandledException.IsCompleted);
     }
 
     [Fact]

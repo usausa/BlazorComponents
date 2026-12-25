@@ -3,7 +3,7 @@ namespace BlazorComponents;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
-public sealed class MediaQuery : ComponentBase, IAsyncDisposable
+public sealed class MediaQuery : ComponentBase, ICallbackOwner, IAsyncDisposable
 {
     private const string ModulePath = "./_content/Components.Blazor/media-query.js";
 
@@ -47,6 +47,10 @@ public sealed class MediaQuery : ComponentBase, IAsyncDisposable
             {
                 return;
             }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
 
             if (disposed)
             {
@@ -57,7 +61,7 @@ public sealed class MediaQuery : ComponentBase, IAsyncDisposable
             observer = created;
             try
             {
-                await NotifyChange(await observer.InvokeAsync<bool>("matches").ConfigureAwait(true)).ConfigureAwait(true);
+                await UpdateMatchesAsync(await observer.InvokeAsync<bool>("matches").ConfigureAwait(true)).ConfigureAwait(true);
             }
             catch (JSDisconnectedException)
             {
@@ -72,16 +76,23 @@ public sealed class MediaQuery : ComponentBase, IAsyncDisposable
         observedQuery = Query;
         try
         {
-            await NotifyChange(await observer.InvokeAsync<bool>("update", observedQuery).ConfigureAwait(true)).ConfigureAwait(true);
+            await UpdateMatchesAsync(await observer.InvokeAsync<bool>("update", observedQuery).ConfigureAwait(true)).ConfigureAwait(true);
         }
         catch (JSDisconnectedException)
         {
         }
     }
 
+    private Task UpdateMatchesAsync(bool matches) =>
+        (disposed || (matches == Matches)) ? Task.CompletedTask : MatchesChanged.InvokeAsync(matches);
+
     [JSInvokable]
     public Task NotifyChange(bool matches) =>
-        (disposed || (matches == Matches)) ? Task.CompletedTask : MatchesChanged.InvokeAsync(matches);
+        (disposed || (matches == Matches)) ? Task.CompletedTask : MatchesChanged.NotifyAsync(matches, this);
+
+    bool ICallbackOwner.IsDisposed => disposed;
+
+    Task ICallbackOwner.DispatchExceptionAsync(Exception exception) => DispatchExceptionAsync(exception);
 
     public async ValueTask DisposeAsync()
     {

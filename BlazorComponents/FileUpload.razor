@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.Extensions.DependencyInjection
 @using Microsoft.JSInterop
+@implements ICallbackOwner
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 @inject NavigationManager Navigation
@@ -84,6 +85,11 @@
 
     protected override void OnParametersSet()
     {
+        if (Concurrency <= 0)
+        {
+            throw new InvalidOperationException($"{GetType()} requires a positive value for parameter '{nameof(Concurrency)}'. value=[{Concurrency}]");
+        }
+
         current = new Options(DragOverClass, Paste, Accept ?? string.Empty, Multiple, AllowFolders, Disabled);
     }
 
@@ -101,6 +107,10 @@
                 created = await module.InvokeAsync<IJSObjectReference>("attach", [reference, element, .. attached.ToArguments()]).ConfigureAwait(true);
             }
             catch (ObjectDisposedException) when (disposed)
+            {
+                return;
+            }
+            catch (JSDisconnectedException)
             {
                 return;
             }
@@ -144,7 +154,7 @@
     {
         var entries = await ReadAsync<FileUploadEntry>("entries", entryCount).ConfigureAwait(true);
         var args = new FileUploadStartingEventArgs(entries, fileCount, totalBytes);
-        await OnStarting.InvokeAsync(args).ConfigureAwait(true);
+        await OnStarting.NotifyAsync(args, this).ConfigureAwait(true);
         if (args.Cancel || disposed)
         {
             return null;
@@ -167,7 +177,7 @@
 
     [JSInvokable]
     public Task NotifyProgress(int completedFiles, int totalFiles, long loadedBytes, long totalBytes, string? currentPath) =>
-        disposed ? Task.CompletedTask : OnProgress.InvokeAsync(new FileUploadProgress(completedFiles, totalFiles, loadedBytes, totalBytes, currentPath));
+        disposed ? Task.CompletedTask : OnProgress.NotifyAsync(new FileUploadProgress(completedFiles, totalFiles, loadedBytes, totalBytes, currentPath), this);
 
     [JSInvokable]
     [DynamicDependency(JsonSerialized, typeof(FileUploadError))]
@@ -181,8 +191,12 @@
         }
 
         await NotifyUploadingAsync().ConfigureAwait(true);
-        await OnCompleted.InvokeAsync(new FileUploadResult(succeeded, failed, canceled, errors)).ConfigureAwait(true);
+        await OnCompleted.NotifyAsync(new FileUploadResult(succeeded, failed, canceled, errors), this).ConfigureAwait(true);
     }
+
+    bool ICallbackOwner.IsDisposed => disposed;
+
+    Task ICallbackOwner.DispatchExceptionAsync(Exception exception) => DispatchExceptionAsync(exception);
 
     public async ValueTask DisposeAsync()
     {
@@ -245,7 +259,7 @@
     }
 
     private Task NotifyUploadingAsync() =>
-        (uploading == Uploading) ? Task.CompletedTask : UploadingChanged.InvokeAsync(uploading);
+        (uploading == Uploading) ? Task.CompletedTask : UploadingChanged.NotifyAsync(uploading, this);
 
     private readonly record struct Options(
         string DragOverClass,

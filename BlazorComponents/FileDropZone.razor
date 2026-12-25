@@ -45,6 +45,10 @@
             {
                 return;
             }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
 
             if (disposed)
             {
@@ -70,8 +74,24 @@
         }
     }
 
-    public ValueTask OpenFilePickerAsync() =>
-        module?.InvokeVoidAsync("open", element) ?? ValueTask.CompletedTask;
+    public async ValueTask OpenFilePickerAsync()
+    {
+        if ((module is null) || disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await module.InvokeVoidAsync("open", element).ConfigureAwait(true);
+        }
+        catch (ObjectDisposedException) when (disposed)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {

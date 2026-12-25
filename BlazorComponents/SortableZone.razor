@@ -1,5 +1,6 @@
 @using System.Globalization
 @using Microsoft.JSInterop
+@implements ICallbackOwner
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 
@@ -107,6 +108,10 @@
             {
                 return;
             }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
 
             if (disposed)
             {
@@ -134,7 +139,11 @@
 
     [JSInvokable]
     public Task NotifyMove(string from, int oldIndex, int newIndex) =>
-        disposed ? Task.CompletedTask : OnMove.InvokeAsync(new SortableMoveEventArgs(from, oldIndex, current.Name, newIndex));
+        disposed ? Task.CompletedTask : OnMove.NotifyAsync(new SortableMoveEventArgs(from, oldIndex, current.Name, newIndex), this);
+
+    bool ICallbackOwner.IsDisposed => disposed;
+
+    Task ICallbackOwner.DispatchExceptionAsync(Exception exception) => DispatchExceptionAsync(exception);
 
     public async ValueTask DisposeAsync()
     {
